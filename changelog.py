@@ -8,9 +8,13 @@ Versión X.Y.Z:
 Añade cada cambio nuevo AL PRINCIPIO de la lista y sube VERSION.
 """
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 CHANGELOG = [
+    ("1.0.1", "06/12/2026", [
+        "Cada Release incluye ahora OverlaySC-vX.Y.Z.zip con la carpeta completa, igual que en el PC: OverlaySC.exe, el código en «codigo» y la carpeta «capturas».",
+        "Las notas de la Release explican qué descargar y que «Source code» solo lleva el código.",
+    ]),
     ("1.0.0", "06/12/2026", [
         "La aplicación pasa a ser un único ejecutable: OverlaySC.exe.",
         "Menú superior con «Configuración», «Changelog», «Buscar actualizaciones» y «Salir».",

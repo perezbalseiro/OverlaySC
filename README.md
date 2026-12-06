@@ -1,6 +1,6 @@
 # OverlaySC: overlay de Star Citizen para enviar precios a UEX
 
-**Descarga:** baja `OverlaySC.exe` de la [última Release](https://github.com/perezbalseiro/OverlaySC/releases/latest), ponlo en una carpeta propia y ábrelo. La primera vez se abre la Configuración para que pongas tus claves de UEX. OverlaySC avisa solo cuando hay una versión nueva y se actualiza con un clic.
+**Descarga:** en la [última Release](https://github.com/perezbalseiro/OverlaySC/releases/latest) baja `OverlaySC-vX.Y.Z.zip` (carpeta completa: `OverlaySC.exe`, `codigo\` y `capturas\`), descomprímelo donde quieras y abre `OverlaySC.exe`. También puedes bajar solo `OverlaySC.exe` y ponerlo en una carpeta propia. El «Source code (zip)» lo añade GitHub siempre y solo lleva el código, sin el .exe. La primera vez se abre la Configuración para que pongas tus claves de UEX. OverlaySC avisa solo cuando hay una versión nueva y se actualiza con un clic.
 
 Lee con OCR los terminales de commodities del juego (pestañas **BUY** y **LOCAL MARKET VALUE**) y envía los precios al Data Center de [UEX](https://uexcorp.space/) con tu cuenta de datarunner.
 
@@ -39,7 +39,7 @@ Con Python 3.10+:
 ## Publicar una versión nueva
 1. Añade los cambios al principio de `changelog.py` y sube `VERSION` (mayor = cambio grande de uso o instalación, menor = función nueva, parche = corrección).
 2. Sube los cambios a `main`.
-3. En GitHub, pestaña **Actions → Release OverlaySC.exe → Run workflow** (o sube una etiqueta `vX.Y.Z`). GitHub compila `OverlaySC.exe` en Windows y crea la Release con las notas del changelog. Los OverlaySC instalados la detectan al abrirse.
+3. En GitHub, pestaña **Actions → Release OverlaySC.exe → Run workflow** (o sube una etiqueta `vX.Y.Z`). GitHub compila `OverlaySC.exe` en Windows y crea la Release con el .exe y el .zip de la carpeta completa, con las notas del changelog. Los OverlaySC instalados la detectan al abrirse.
 
 ## Archivos del código
 - `overlaysc.py` punto de entrada
