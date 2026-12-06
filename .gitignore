@@ -1,0 +1,8 @@
+# Claves personales: NUNCA subir
+config.json
+# Datos locales
+*_cache.json
+terminal_por_ubicacion.json
+capturas/
+__pycache__/
+*.pyc
