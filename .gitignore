@@ -1,8 +1,14 @@
-# Claves personales: NUNCA subir
+# Datos y secretos locales: NUNCA subir
+.env
 config.json
-# Datos locales
 *_cache.json
-terminal_por_ubicacion.json
 capturas/
+*.log
+*.log.*
+OverlaySC.new.exe
+# Compilación
 __pycache__/
-*.pyc
+build/
+dist/
+*.spec
+*.exe

@@ -1,25 +1,22 @@
-"""Lee una captura de un terminal de commodities de Star Citizen y prepara el envío a UEX.
+"""Lectura OCR de los terminales de commodities de Star Citizen.
 
-Requisitos:  pip install rapidocr_onnxruntime pillow
-Uso:
-  python leer_terminal.py captura.png
-  python leer_terminal.py captura.png --terminal 12 --enviar          (envío de prueba)
-  python leer_terminal.py captura.png --terminal 12 --enviar --real   (envío real)
+Lee el panel SHOP INVENTORY de una captura: pestaña BUY (IN STOCK) o LOCAL MARKET VALUE
+(SELLABLE CARGO / IN DEMAND). Por cada fila: nombre, estado de inventario (1-7), SCU y precio.
+Compra o venta se deduce por el formato: en compra cada fila lleva "SHOP QUANTITY".
 """
-import argparse
+from __future__ import annotations
+
 import difflib
-import json
 import re
-import sys
-import time
-from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from rapidocr_onnxruntime import RapidOCR
 
-AQUI = Path(__file__).resolve().parent
-CACHE = AQUI / "commodities_cache.json"
+
+class LecturaError(Exception):
+    pass
+
 
 ESTADOS = [  # orden importa: VERY antes que LOW/HIGH
     ("OUTOFSTOCK", 1), ("VERYLOWINVENTORY", 2), ("VERYHIGHINVENTORY", 6),
@@ -55,9 +52,20 @@ def estado_de(t):
     return None
 
 
-def ocr_tokens(ruta):
-    img = np.array(Image.open(ruta).convert("RGB"))
-    res, _ = RapidOCR()(img)
+_motor = None
+
+
+def motor():
+    """El motor de OCR tarda en cargar: se crea una sola vez."""
+    global _motor
+    if _motor is None:
+        _motor = RapidOCR()
+    return _motor
+
+
+def ocr_tokens(imagen):
+    im = imagen if isinstance(imagen, Image.Image) else Image.open(imagen)
+    res, _ = motor()(np.array(im.convert("RGB")))
     toks = []
     for box, txt, sc in res or []:
         xs = [p[0] for p in box]; ys = [p[1] for p in box]
@@ -66,11 +74,12 @@ def ocr_tokens(ruta):
     return sorted(toks, key=lambda k: (k["y"], k["x0"]))
 
 
-def leer_captura(ruta):
-    toks = ocr_tokens(ruta)
+def leer_captura(imagen):
+    """Lee el panel SHOP INVENTORY. Devuelve {"ubicacion", "filas": [...]}."""
+    toks = ocr_tokens(imagen)
     ancla = next((k for k in toks if "SHOPINVENTORY" in compacto(k["t"])), None)
     if not ancla:
-        raise SystemExit("No encuentro el panel SHOP INVENTORY en la captura.")
+        raise LecturaError("No encuentro el panel SHOP INVENTORY en la captura.")
     x_panel = ancla["x0"] - 40
 
     # Ubicación del inventario (lo que aparece bajo YOUR INVENTORIES)
@@ -137,70 +146,8 @@ def fila_para(filas, k):
     return cand[-1] if cand else None
 
 
-def catalogo():
-    if CACHE.exists() and time.time() - CACHE.stat().st_mtime < 86400:
-        return json.loads(CACHE.read_text(encoding="utf-8"))
-    try:
-        sys.path.insert(0, str(AQUI))
-        from uex_prueba import llamar
-        r = llamar("commodities")
-        if r.get("status") == "ok":
-            datos = [{"id": c["id"], "name": c["name"]} for c in r["data"]]
-            CACHE.write_text(json.dumps(datos), encoding="utf-8")
-            return datos
-    except Exception as e:
-        print(f"(No pude descargar el catálogo: {e})")
-    return json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else []
-
-
-def emparejar(nombre, cat):
-    nombres = {c["name"].upper(): c for c in cat}
-    m = difflib.get_close_matches(nombre.upper(), list(nombres), n=1, cutoff=0.75)
+def emparejar(nombre: str, catalogo: list, minimo: float = 0.75):
+    """Busca en el catálogo de UEX el commodity más parecido al nombre leído."""
+    nombres = {c["name"].upper(): c for c in catalogo}
+    m = difflib.get_close_matches(nombre.upper(), list(nombres), n=1, cutoff=minimo)
     return nombres[m[0]] if m else None
-
-
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("captura")
-    p.add_argument("--terminal", type=int, help="ID del terminal en UEX")
-    p.add_argument("--enviar", action="store_true")
-    p.add_argument("--real", action="store_true")
-    a = p.parse_args()
-
-    r = leer_captura(a.captura)
-    cat = catalogo()
-    print(f"Ubicación leída: {r['ubicacion'] or '(no seleccionada)'}\n")
-    print(f"{'lado':<5} {'nombre leído':<32} {'UEX':<28} {'estado':>6} {'SCU':>8} {'precio':>10}")
-    filas_ok = []
-    for f in r["filas"]:
-        c = emparejar(f["nombre"], cat) if cat else None
-        f["id_commodity"] = c["id"] if c else None
-        uex = f"{c['id']} {c['name']}" if c else "¿?"
-        print(f"{f['lado']:<5} {f['nombre'][:32]:<32} {uex[:28]:<28} {f['estado'] or '-':>6} "
-              f"{'-' if f['scu'] is None else int(f['scu']):>8} {'-' if f['precio'] is None else f['precio']:>10}{'  <- revisar SCU' if f.get('dudoso') else ''}")
-        if c and f["precio"] is not None:
-            filas_ok.append(f)
-
-    if not a.enviar:
-        return
-    if not a.terminal:
-        sys.exit("\nPara enviar indica --terminal <ID>.")
-    sys.path.insert(0, str(AQUI))
-    from uex_prueba import cargar_config, llamar
-    import base64
-    precios = []
-    for f in filas_ok:
-        s = f["lado"]
-        fila = {"id_commodity": f["id_commodity"], f"price_{s}": f["precio"]}
-        if f["scu"] is not None: fila[f"scu_{s}"] = int(f["scu"])
-        if f["estado"]: fila[f"status_{s}"] = f["estado"]
-        precios.append(fila)
-    body = {"id_terminal": a.terminal, "type": "commodity", "is_production": 1 if a.real else 0,
-            "prices": precios, "details": "Overlay SC (OCR)",
-            "screenshot": base64.b64encode(Path(a.captura).read_bytes()).decode("ascii")}
-    resp = llamar("data_submit", body=body, cfg=cargar_config())
-    print("\nRespuesta de UEX:\n" + json.dumps(resp, indent=2, ensure_ascii=False))
-
-
-if __name__ == "__main__":
-    main()
